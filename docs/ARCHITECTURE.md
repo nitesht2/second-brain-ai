@@ -5,7 +5,7 @@ pitch; this doc has the layer-by-layer detail. Visual diagram: [`diagrams/archit
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/architecture-dark.svg">
-  <img src="screenshots/architecture-light.svg" alt="Architecture overview: capture → raw/ inbox → auto_ingest.py or Hermes agent → wiki/ → Obsidian or questions">
+  <img src="screenshots/architecture-light.svg" alt="Architecture overview: capture → raw/ inbox → auto_ingest.py or sb_ingest.sh with Claude Code → wiki/ → Obsidian or search">
 </picture>
 
 ## The four layers

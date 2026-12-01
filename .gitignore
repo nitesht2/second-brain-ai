@@ -22,6 +22,8 @@ __pycache__/
 *.py[cod]
 *.pyo
 .venv/
+venv/
+.pytest_cache/
 *.egg-info/
 
 # Logs
@@ -32,6 +34,8 @@ graphify-out/
 # Secrets — never commit (keys live in VPS ~/.hermes/*/.env, gitignored)
 .env
 *.env
+.env.*
+!.env.example
 .secondbrain.env
 .frag
 *.bak.*

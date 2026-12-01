@@ -1,3 +1,6 @@
 pypdf>=4.0
 youtube-transcript-api>=0.6
 requests>=2.31
+# Audio download for the video clippers (scripts/brain_clip.py on the Mac,
+# deploy/vps/clip.py on the VPS). Both import yt_dlp when captions are unavailable.
+yt-dlp>=2024.1

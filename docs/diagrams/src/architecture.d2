@@ -67,10 +67,10 @@ capture: {
 
     .md, .pdf, or a link in .txt
   | { class: card }
-  discord: |md
-    **Discord bot**
+  docs: |md
+    **Documents**
 
-    Paste a link from anywhere
+    PDF, Office, article URLs
   | { class: [card; vps] }
   media: |md
     **Video and X**
@@ -98,9 +98,9 @@ process: {
     Daily on your Mac. One LLM call per file, 1–3 linked notes.
   | { class: [card; half; local] }
   agent: |md
-    **Hermes agent** · always-on mode
+    **sb_ingest.sh** · always-on mode
 
-    24/7 on a VPS. Fetches, links, resolves contradictions.
+    24/7 on a VPS. Claude Code ingests each new file.
   | { class: [card; half; vps] }
 }
 
@@ -123,15 +123,15 @@ use: {
     Graph view and backlinks
   | { class: [card; half] }
   ask: |md
-    **Ask questions**
+    **Search and briefs**
 
-    Discord bot or Claude Code commands
+    Semantic search, Claude Code, Discord briefs
   | { class: [card; half] }
 }
 
 capture.web -> inbox.raw: { style: { stroke: "{{EDGE}}"; stroke-width: 2 } }
 capture.files -> inbox.raw: { style: { stroke: "{{EDGE}}"; stroke-width: 2 } }
-capture.discord -> inbox.raw: { style: { stroke: "{{VPS}}"; stroke-width: 2 } }
+capture.docs -> inbox.raw: { style: { stroke: "{{VPS}}"; stroke-width: 2 } }
 capture.media -> inbox.raw: { style: { stroke: "{{VPS}}"; stroke-width: 2 } }
 inbox.raw -> process.local: { style: { stroke: "{{LOCAL}}"; stroke-width: 2 } }
 inbox.raw -> process.agent: { style: { stroke: "{{VPS}}"; stroke-width: 2 } }

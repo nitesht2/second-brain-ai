@@ -1,122 +1,120 @@
-<div align="center">
+<p align="center"><img src="docs/screenshots/banner.png" alt="Second Brain AI: Everything you read, connected. Save an article, video or PDF. AI turns it into linked notes in your Obsidian vault." width="100%"></p>
 
-<img src="docs/screenshots/banner.png" alt="Second Brain AI: Everything you read, connected. Save an article, video or PDF. AI turns it into linked notes in your Obsidian vault." width="100%">
+# Second Brain AI
 
-# 🧠 Second Brain AI
-
-### Everything you read, connected.
-
-An AI agent reads your articles, videos, PDFs and tweets, files them into a self-organizing Obsidian wiki, and lets you ask it questions in plain English. Run it free on your Mac, or 24/7 on a small server.
+An automated pipeline that turns saved articles, videos, PDFs and X bookmarks into a linked Obsidian wiki, written and maintained by an LLM agent.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Linux VPS](https://img.shields.io/badge/Runs%20on-Linux%20VPS-green)](#)
-[![Hermes](https://img.shields.io/badge/Agent-Hermes-purple)](https://github.com/NousResearch/hermes-agent)
-[![DeepSeek](https://img.shields.io/badge/LLM-DeepSeek%20Flash-blue)](https://deepseek.com)
-[![Obsidian](https://img.shields.io/badge/Viewer-Obsidian-purple)](https://obsidian.md)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
-
-**[Why](#why-this-exists)** ·
-**[Pick a mode](#-pick-a-mode)** ·
-**[Local quick start](#-local-quick-start-mac-5-minutes)** ·
-**[Always-on setup](#-always-on-setup-linux-vps)** ·
-**[Capture paths](#-capture-paths)** ·
-**[Troubleshooting](#-troubleshooting)** ·
-**[Cost](#-cost)** ·
-**[Architecture](docs/ARCHITECTURE.md)** ·
-**[Knowledge model](docs/KNOWLEDGE_MODEL.md)** ·
-**[Security](docs/SECURITY.md)**
-
-<br>
 
 <img src="docs/screenshots/hero.gif" alt="Animation: a saved article about evergreen notes is clipped with the bookmarklet, turns into a source note, a concept note and a person note with wikilinks, and the notes join the knowledge graph, connecting two clusters" width="100%">
 
 <sub>Built in code from the <a href="examples/">demo vault</a>. <a href="docs/screenshots/hero.mp4">MP4 version</a> for sharing.</sub>
 
-</div>
+## Why it exists
 
----
+Saving things is easy. Connecting them is the part that never happens, so bookmarks pile up and nothing links to what you read last month. This project follows Andrej Karpathy's [LLM wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) pattern: you drop sources into a `raw/` folder, and an agent reads each one, writes or updates source, entity and concept pages, cross-links them with `[[wikilinks]]`, and logs what it changed. You read the result in Obsidian.
 
-## Why this exists
+The repo holds the code for two setups:
 
-Most knowledge tools are write-only. You save bookmarks, drop notes, organize folders. The information piles up, but nothing connects to what you read last month. A year later, you can't find the one thread that mattered.
+- **Always-on (VPS).** A Linux server watches `raw/` and ingests each new file within seconds using headless Claude Code. This is the production path.
+- **Local (Mac).** `auto_ingest.py` ingests `raw/` in one batch through the OpenRouter or DeepSeek API, on a launchd schedule or by hand.
 
-This project flips the model: **an AI agent maintains your knowledge base for you.** You feed it links from anywhere — Discord, a browser clipper, a drop-in folder. It reads the source, extracts entities and concepts, cross-links them to what already exists, resolves contradictions when new information conflicts with old, and logs every change.
-
-You read the result in Obsidian, or query it in plain English by messaging a Discord bot from your phone.
-
-Pattern inspired by Andrej Karpathy's [LLM-Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f), extended along four axes:
-
-1. **Always-on hosting** — runs 24/7 on a small Linux VPS, not on your laptop
-2. **Multi-source capture** — articles, PDFs, video transcripts, X posts and bookmarks, drop-in files
-3. **Agentic curation** — the agent resolves contradictions, tracks when facts were true ([bi-temporal](docs/KNOWLEDGE_MODEL.md#1-bi-temporal-facts)), writes Architecture Decision Records, links into existing pages instead of duplicating
-4. **Ambient query** — you talk to it via Discord, on any device, in plain English
-
-Total monthly cost runs **~$8–$15** for a single-person setup.
-
----
-
-## ⚡ How it works
+Both setups write the same plain-Markdown wiki, so you can start local and move to a server later.
 
 <img src="docs/screenshots/before-after.png" alt="Before and after: a saved article about spaced repetition becomes four linked wiki notes: a source note, a concept note, and entity notes for Hermann Ebbinghaus and Anki, each linking to the others">
 
-Under the hood, both modes share the same inbox and the same wiki. Only the worker in the middle changes:
+**Just want to look first?** Open [`examples/demo-vault`](examples/) in Obsidian. It's a finished sample wiki on learning and note-taking, with no setup or API key needed.
+
+![Obsidian graph view of a vault built by this pipeline](docs/screenshots/graph-view.png)
+
+<sub>A real vault after a few weeks of clipping. Every node and link was written by the ingest agent.</sub>
+
+## Features
+
+- **Event-driven ingest.** An inotify watcher hands each new file in `raw/` to `sb_ingest.sh`, which runs one ingest at a time under a lock with a 15 minute timeout. Success requires a clean exit and the file leaving `raw/`. Files that fail 3 times move to `raw/failed/`. A cron sweep every 15 minutes retries anything left behind.
+- **Several capture paths, one drop zone.** Obsidian Web Clipper on a Mac (pushed to the VPS with `fswatch` + `scp`), a browser bookmarklet backed by a small local server, video clippers (YouTube captions first, then `yt-dlp` audio and Whisper transcription), X bookmarks via the official API (`xurl`), and document conversion (PDF, Word, PowerPoint, Excel, article URLs) with `markitdown` and `trafilatura`.
+- **Book ingest as map-reduce.** `sb_book_ingest.py` reads a book in large chunks for notes, then writes one synthesis page instead of dozens of fragment pages.
+- **Synthesis and index.** `auto_ingest.py --synthesize` clusters wiki pages and writes cross-topic pages to `wiki/synthesis/`. The index is regenerated after each run.
+- **Local semantic search.** `semantic_index.py` embeds every wiki page with `fastembed` (BAAI bge-small, CPU, no API key) and `brain_query.py` searches it from the terminal.
+- **Monitoring that checks output, not liveness.** `sb_outcome_check.sh` verifies that ingest, harvest and backup actually produced something today and alerts on Discord when they did not.
+- **Guardrails.** The ingest agent runs with an explicit tool allowlist, `auto_ingest.py` refuses to write files outside the vault, `doc2md.py` and `harvest_x.py` block fetches to private IP ranges, and optional systemd hardening drop-ins confine the agent to the vault.
+
+## How it works
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/architecture-dark.svg">
-  <img src="docs/screenshots/architecture-light.svg" alt="Architecture: capture sources (browser, files, Discord bot, video and X) feed the raw/ inbox; auto_ingest.py (local mode) or the Hermes agent (always-on mode) processes it into the wiki/ folder; you read it in Obsidian or ask questions via Discord or Claude Code">
+  <img src="docs/screenshots/architecture-light.svg" alt="Architecture: capture sources feed the raw/ inbox; auto_ingest.py (local mode) or sb_ingest.sh with Claude Code (always-on mode) turns each file into notes in wiki/; you read them in Obsidian or search them">
 </picture>
 
 <sub>Blue: local mode · Purple: always-on mode · Green: shared by both. Diagram source: [`docs/diagrams/src/architecture.d2`](docs/diagrams/src/architecture.d2), built with [D2](https://d2lang.com).</sub>
 
-In always-on mode this is a real agent loop, not a fixed script. Per ingest, the agent runs
-**observe → plan → act → reason → persist → repeat** (typically 5–15 tool
-calls per source). It self-corrects on failure: if a fetch times out, the
-file stays in `raw/`, the watcher requeues it, the next run completes it.
+### The VPS pipeline in detail
 
-**Full architecture:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · **Visual diagram:** [`docs/diagrams/architecture.html`](docs/diagrams/architecture.html)
+```mermaid
+flowchart LR
+    clipper["Web Clipper on Mac"] -->|fswatch + scp| raw
+    video["Video URL"] -->|clip.py: captions or yt-dlp + Whisper| raw
+    xbm["X bookmarks"] -->|harvest_x.py via xurl, twice daily| raw
+    docs["PDF / Office / article URL"] -->|doc2md.py| raw
+    raw["raw/"] -->|inotify: sb_watcher.sh| ingest["sb_ingest.sh: lock + timeout + claude -p"]
+    ingest -->|ok| wiki["wiki/: sources, entities, concepts, index.md, log.md"]
+    ingest -->|3 failures| failed["raw/failed/"]
+    wiki --> sem["semantic_index.py, nightly"]
+    wiki --> skills["scheduled jobs: morning brief, weekly synthesis, decision prep, outcome check"]
+    skills --> discord["Discord"]
+```
 
----
+Processed sources move to `raw/processed/` as an audit trail. Long documents are split into chunks under `_staging/` and `book_drip.sh` feeds them into `raw/` one at a time when ingest is idle.
 
-## 🧭 Pick a mode
+## Tech stack
 
-There are two ways to run Second Brain AI. Both write the same markdown wiki, so you can start local and move to a server later without losing anything.
+| Area | Tools |
+|------|-------|
+| Language | Python 3, Bash |
+| Ingest agent | Claude Code CLI in headless mode (`claude -p`) on the VPS; OpenRouter or DeepSeek chat API in `auto_ingest.py` |
+| Scheduled skills, Discord delivery | [Hermes Agent](https://github.com/NousResearch/hermes-agent) |
+| Scheduling | systemd services and timers, cron (VPS); launchd (Mac) |
+| File watching | `inotifywait` (VPS), `fswatch` (Mac) |
+| Capture | `yt-dlp`, `youtube-transcript-api`, `faster-whisper` / `whisper.cpp`, `xurl`, `markitdown`, `trafilatura`, `pypdf`, Playwright |
+| Search | `fastembed` + NumPy |
+| Viewer | Obsidian (plain Markdown with YAML frontmatter) |
 
-| | **Local mode** | **Always-on mode** |
-|---|---|---|
-| Runs on | Your Mac | A small Linux VPS |
-| Setup time | ~5 minutes | ~30–60 minutes |
-| Worker | `auto_ingest.py` (one LLM call per file) | Hermes agent (multi-step tool loop) |
-| Capture | Drop files in `raw/`, browser bookmarklet, Obsidian Web Clipper | All of local, plus Discord bot, video, X/Twitter |
-| Query | Obsidian, or Claude Code slash commands | Ask the Discord bot from any device |
-| Schedule | Daily via launchd (or run by hand) | Real-time file watcher + systemd timers |
-| Cost | $0 with a free OpenRouter model | ~$8–$15/month |
+## Setup
 
-**New here? Start with local mode.** You'll have a working wiki in five minutes and can decide later whether you want the always-on setup.
+### Local, on a Mac or Linux laptop
 
-**Just want to look first?** Open [`examples/demo-vault`](examples/) in Obsidian. It's a finished sample wiki on learning and note-taking, with no setup or API key needed.
-
----
-
-## 💻 Local quick start (Mac, 5 minutes)
-
-### 1. Install the basics
-
-- [Python 3.10+](https://www.python.org/downloads/) (`python3 --version` to check)
-- [Obsidian](https://obsidian.md) (free) to browse the wiki
-- An LLM API key. Either:
-  - **[OpenRouter](https://openrouter.ai/keys)** (default; has free models), or
-  - **[DeepSeek](https://platform.deepseek.com/api_keys)** (paid, cheap, 1M context)
-- Optional: `brew install poppler` for better PDF text extraction
-
-### 2. Clone and run setup
+Tested with Python 3.14 on macOS.
 
 ```bash
 git clone https://github.com/nitesht2/second-brain-ai.git
 cd second-brain-ai
-./setup.sh
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
 ```
 
-`setup.sh` creates the vault at `~/SecondBrain/`, installs the Python dependencies, and registers these launchd jobs:
+Try it against a throwaway vault first. `SECOND_BRAIN_PATH` defaults to `~/SecondBrain`.
+
+```bash
+cp -R vault-template /tmp/test-vault
+export SECOND_BRAIN_PATH=/tmp/test-vault
+
+# Preview: no files written or moved. With files in raw/ this still calls the LLM.
+.venv/bin/python auto_ingest.py --dry-run
+
+# Real ingest and synthesis. Needs OPENROUTER_API_KEY, or
+# SECOND_BRAIN_PROVIDER=deepseek plus DEEPSEEK_API_KEY.
+.venv/bin/python auto_ingest.py
+.venv/bin/python auto_ingest.py --synthesize
+
+# Weekly review brief written to outputs/ (no API key needed).
+.venv/bin/python scripts/weekly_review.py
+```
+
+`auto_ingest.py` also reads `KEY=value` lines from `~/.secondbrain.env`, so launchd runs get the same keys. See [`.env.example`](.env.example) for every variable.
+
+Bookmarklet capture: run `.venv/bin/python brain_server.py`, open `http://127.0.0.1:7331/setup`, and drag the button to your bookmarks bar. Clicking it saves the current page URL as a `.txt` file in `~/SecondBrain/raw/`.
+
+`setup.sh` scaffolds `~/SecondBrain`, installs the Python dependencies, and loads the launchd jobs in [`launchd/`](launchd/) into your user session. It rewrites the plists' placeholder paths to your home folder, this repo's location and your `python3`. Running it again keeps your existing vault and digest history.
 
 | Job | What it does |
 |---|---|
@@ -124,193 +122,49 @@ cd second-brain-ai
 | `com.secondbrain.server` | Keeps the bookmarklet save server running |
 | `com.secondbrain.daily-digest` | Every morning, saves GitHub trending, Hacker News, and AI model news into `raw/generated/`, which the next ingest picks up |
 | `com.secondbrain.weekly-review` | Runs a wiki health check on Sundays |
-| `com.secondbrain.watcher` | Queues new `raw/` files for the Hermes agent. Does nothing unless Hermes is installed |
+| `com.secondbrain.watcher` | Queues new `raw/` files for a Hermes agent. Does nothing unless Hermes is installed |
 
 If you don't want a job, remove it with `launchctl unload ~/Library/LaunchAgents/<job>.plist` and delete the file.
 
-<details>
-<summary>Prefer not to install launchd jobs? Manual setup.</summary>
-
-```bash
-pip3 install -r requirements.txt
-mkdir -p ~/SecondBrain/{raw/processed,wiki/{entities,concepts,sources,synthesis},outputs}
-```
-
-Then run `python3 auto_ingest.py` from the repo whenever you want to process new files.
-</details>
-
-### 3. Add your API key
-
-Scheduled jobs don't read your shell profile, so put the key in `~/.secondbrain.env`:
-
-```bash
-cat > ~/.secondbrain.env <<'ENV'
-OPENROUTER_API_KEY=sk-or-...
-ENV
-chmod 600 ~/.secondbrain.env
-```
-
-Using DeepSeek instead? Use `SECOND_BRAIN_PROVIDER=deepseek` and `DEEPSEEK_API_KEY=sk-...`. All settings are listed under [Configuration](#configuration).
-
-### 4. Feed it something
-
-Pick any of these:
-
-- **Drop a file** into `~/SecondBrain/raw/`. It can be `.md`, `.pdf`, or `.txt`. A `.txt` whose first line is a URL is fetched: YouTube links get the transcript, GitHub links get the README, and any other link gets the article text.
-- **Use the bookmarklet.** With the save server running (setup starts it, or run `python3 brain_server.py`), open <http://localhost:7331/setup> and drag the **→ Brain** button to your bookmarks bar. Click it on any page to save it.
-- **Use [Obsidian Web Clipper](https://obsidian.md/clipper)** and set its save folder to `~/SecondBrain/raw/`. This works best for TikTok, Instagram, and X, which block scripts.
-
-### 5. Run the ingest
-
-```bash
-python3 auto_ingest.py
-```
-
-Each file becomes 1–3 linked wiki entries (a source note plus any people, tools, or concepts it mentions). Processed files move to `raw/processed/`. Related entries are then grouped into `wiki/synthesis/` notes, and `wiki/index.md` is rebuilt.
-
-### 6. Open it in Obsidian
-
-Choose **Open folder as vault**, select `~/SecondBrain`, then open **Graph view**.
-
-### Command reference
-
-| Command | What it does |
-|---|---|
-| `python3 auto_ingest.py` | Ingest everything in `raw/`, then synthesize and rebuild the index |
-| `python3 auto_ingest.py --dry-run` | Show what would happen without writing or moving anything |
-| `python3 auto_ingest.py --synthesize` | Only regenerate the synthesis notes for clusters that changed |
-| `python3 auto_ingest.py --synthesize --force-synthesis` | Regenerate every synthesis note |
-| `python3 auto_ingest.py --save <url>` | Download a TikTok or Instagram video, transcribe it, and save it to `raw/` |
-| `python3 brain_server.py` | Start the bookmarklet save server on `localhost:7331` |
-
 Scheduled runs skip if the last run was under 24 hours ago. To force a run, delete `~/SecondBrain/outputs/.last_ingest_run`.
 
-### Claude Code slash commands (optional)
+Claude Code users can also drive the vault interactively with the slash commands in [`claude-commands/`](claude-commands/) (`/second-brain-ingest`, `/second-brain-query`, `/second-brain-lint`, `/second-brain-synthesis`).
 
-If you use [Claude Code](https://claude.com/claude-code), install the bundled commands to ingest, query, lint, and synthesize from inside a session:
+### Always-on, on a Linux VPS
 
-```bash
-mkdir -p ~/.claude/commands
-cp claude-commands/*.md ~/.claude/commands/
-```
-
-Then use `/second-brain` (setup wizard), `/second-brain-ingest`, `/second-brain-query <question>`, `/second-brain-lint`, and `/second-brain-synthesis`.
-
----
-
-<a id="configuration"></a>
-
-## ⚙️ Configuration
-
-All settings are environment variables. Put them in `~/.secondbrain.env` (one `KEY=value` per line). Anything you `export` in your shell takes priority over the file.
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `SECOND_BRAIN_PROVIDER` | `openrouter` | `openrouter` or `deepseek` |
-| `OPENROUTER_API_KEY` | — | Required when the provider is `openrouter` |
-| `OPENROUTER_MODEL` | `openrouter/owl-alpha` | Any [OpenRouter model ID](https://openrouter.ai/models) |
-| `DEEPSEEK_API_KEY` | — | Required when the provider is `deepseek` |
-| `DEEPSEEK_MODEL` | `deepseek-chat` | DeepSeek model name |
-| `SECOND_BRAIN_PATH` | `~/SecondBrain` | Where the vault lives |
-| `NITESH_VOICE_PATH` | `~/.voice` | Optional folder of brand-voice `.md` files injected into every prompt (files starting with `_` are skipped) |
-
----
-
-## 🚀 Always-on setup (Linux VPS)
-
-Self-hosted system. You'll need a small Linux server, a Discord bot, and an LLM API key. Plan ~30–60 minutes for the first install.
-
-### Prerequisites
-
-- **VPS** — Ubuntu 22.04+, minimum 4 GB RAM (8 GB if you'll transcribe video on the VPS), ~20 GB disk
-- **Discord bot** — create one at [discord.com/developers/applications](https://discord.com/developers/applications), invite to a server you own
-- **LLM API key** — DeepSeek (cheapest), OpenRouter (flexible), or Anthropic (strongest reasoning)
-- **Optional:** residential proxy (~$5 one-time for 5 GB) if you want to ingest YouTube/TikTok directly from the VPS — datacenter IPs are blocked by those platforms
-
-### Install on the VPS
+Needs Ubuntu 22.04 or newer, a logged-in Claude Code CLI, `inotify-tools` and `ffmpeg`. Discord delivery and scheduled skills also need Hermes Agent and a Discord bot token. X harvesting needs an X API app authorized with `xurl`.
 
 ```bash
-# 1. Install the Hermes agent runtime
-curl -fsSL https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh | bash
-
-# 2. Clone this repo, install vault-side deps
-git clone https://github.com/nitesht2/second-brain-ai.git /opt/second-brain-ai
-cd /opt/second-brain-ai
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt -r requirements-vps.txt
+pip install -r requirements.txt -r requirements-vps.txt
 sudo apt install -y inotify-tools ffmpeg
-
-# 3. Follow the full step-by-step runbook
-cat deploy/vps/README.md
 ```
 
-**[`deploy/vps/README.md`](deploy/vps/README.md)** is the long-form deployment guide. It covers the agent profile setup, the systemd services, gateway lockdown, the obsidian MCP wiring, the optional proxy, and the X API auth modes.
+Then follow [`deploy/vps/README.md`](deploy/vps/README.md), which maps each script and unit file to its install path. Apply the confinement drop-ins in [`deploy/vps/hardened/`](deploy/vps/hardened/README.md) before relying on it: the units run as root by default and the agent reads untrusted web content.
 
-### Optional: Mac capture bridge
+## Configuration
 
-To clip from Chrome on your Mac and have the VPS ingest it (using Obsidian Web Clipper):
+All variables are optional unless the feature that uses them is enabled. Names only; see [`.env.example`](.env.example) for notes.
 
-```bash
-brew install fswatch
-# See deploy/mac/README.md for the full setup
-```
+| Variable | Used by | Purpose |
+|----------|---------|---------|
+| `SECOND_BRAIN_PATH` | `auto_ingest.py`, `weekly_review.py`, `voicepost_feeder.py` | Vault root (default `~/SecondBrain`) |
+| `SECOND_BRAIN_PROVIDER` | `auto_ingest.py` | `openrouter` (default) or `deepseek` |
+| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | `auto_ingest.py`, `voicepost_feeder.py` | OpenRouter credentials and model |
+| `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL` | `auto_ingest.py` | DeepSeek credentials and model |
+| `NITESH_VOICE_PATH` | `auto_ingest.py` | Folder of voice/style files added to prompts (default `~/.voice`) |
+| `BRAIN_VPS_HOST` | `brain_clip.py`, `mac_push_watcher.sh` | SSH target for pushing files to the VPS |
+| `BRAIN_PROXY`, `BRAIN_COOKIES` | `clip.py`, `harvest_x.py` | Residential proxy and cookies file for video downloads |
+| `SB_VAULT`, `SB_CLAUDE` | `sb_book_ingest.py`, `brain_query.py` | VPS vault root and Claude Code binary |
+| `SB_RAW`, `SB_PYTHON`, `SB_DOC2MD`, `SB_CLIP`, `SB_XURL_LOCK` | `harvest_x.py` | Path overrides |
+| `SB_NO_RENDER` | `doc2md.py` | Disable the headless-browser fallback |
+| `SB_EMBED_BATCH` | `semantic_index.py` | Embedding batch size (default 32) |
+| `VOICEPOST_URL`, `VOICEPOST_TOKEN`, `VOICEPOST_CHANNEL_ID`, `VOICEPOST_REPO`, `FEEDER_ENGINE`, `FEEDER_MODEL` | `voicepost_feeder.py` | Optional feeder that turns a wiki page into social post drafts for human review |
 
-Details: **[`deploy/mac/README.md`](deploy/mac/README.md)**
-
----
-
-## 📥 Capture paths (always-on mode)
-
-Five ways to feed the brain on the VPS. Pick whichever fits your workflow — you don't need all of them. For local mode, see [step 4 above](#4-feed-it-something).
-
-| Source | How to capture | Notes |
-|--------|---------------|-------|
-| **Articles · blogs · docs · gists · PDFs** | DM the link to the Discord bot | `web_extract` handles fetching. Works from any device. |
-| **Local files** (`.md`, `.txt`, `.pdf`) | Drop into `raw/` on the VPS | Useful for batch backfills. |
-| **Browser one-click** | Obsidian Web Clipper → local `raw/` → fswatch → VPS | Best for staying in flow. See [`deploy/mac/`](deploy/mac/). |
-| **Video** (YouTube · TikTok · IG · podcasts · 1000+ yt-dlp sites) | Paste link to bot, or run `deploy/vps/clip.py <url>` | YouTube tries captions first (fast, exact), falls back to local CPU whisper. |
-| **X / Twitter** | Ask the bot ("search X for X", "save this thread", "show my bookmarks") | `xurl` CLI. Three auth modes covered: bearer (search), OAuth1 (timeline), OAuth2 (bookmarks). |
-
-All five paths converge on a single drop zone (`raw/`). The watcher detects new files, the dispatcher queues an ingest task, the agent runs, processed files move to `raw/processed/`.
-
----
-
-## 🧠 What the agent writes
-
-Structured markdown with frontmatter that captures both content and provenance:
-
-```yaml
----
-confidence: high | medium | low
-explored: false
-valid_from: YYYY-MM-DD       # when the claim became true in the world
-learned_on: YYYY-MM-DD       # when this vault first recorded it
-last_verified: YYYY-MM-DD    # last time a re-ingest confirmed it
-superseded_by: [[New Page]]  # optional
-contradicts: [[Other Page]]  # optional
-sources: [path/to/source.md, ...]
----
-```
-
-<img src="docs/screenshots/graph-view.png" alt="Obsidian graph view of a real vault built by Second Brain AI: about 80 auto-linked notes on AI tools, agents and content strategy" width="560">
-
-<sub>A real vault after a few weeks of clipping. Every node and link was written by the ingest agent.</sub>
-
-Three patterns differentiate this from a notes app:
-
-- **[Bi-temporal facts](docs/KNOWLEDGE_MODEL.md#1-bi-temporal-facts)** — tracks *when something was true* separately from *when you learned it*. Time-travel queries; automatic drift detection (`last_verified > 180d` → re-check).
-- **[Contradiction auto-resolve](docs/KNOWLEDGE_MODEL.md#2-contradiction-auto-resolve)** — when new info conflicts with old, the agent picks a winner, rewrites the page, moves loser content to `## Superseded`, and logs the change.
-- **[Decision Records (ADRs)](docs/KNOWLEDGE_MODEL.md#3-decision-records-adrs)** — when the agent helps you pick between alternatives, it writes a lightweight ADR to `wiki/decisions/` so future-you can answer "why did I build it this way?"
-
-Full schema and rationale: **[`docs/KNOWLEDGE_MODEL.md`](docs/KNOWLEDGE_MODEL.md)**. The bi-temporal facts and contradiction-resolve patterns are adapted from [eugeniughelbur/obsidian-second-brain](https://github.com/eugeniughelbur/obsidian-second-brain).
-
----
-
-## 🩺 Troubleshooting
+## Troubleshooting (local setup)
 
 | Symptom | Fix |
 |---|---|
-| `OPENROUTER_API_KEY is not set` | Add the key to `~/.secondbrain.env` (see [step 3](#3-add-your-api-key)). If you use DeepSeek, also set `SECOND_BRAIN_PROVIDER=deepseek`. |
+| `OPENROUTER_API_KEY is not set` | Add the key to `~/.secondbrain.env`. If you use DeepSeek, also set `SECOND_BRAIN_PROVIDER=deepseek`. |
 | `Last run was 2.3h ago (< 24h). Skipping.` | This is the daily gate. Delete `~/SecondBrain/outputs/.last_ingest_run` to run now. |
 | A file stays in `raw/` | Its text couldn't be extracted (blocked page, no transcript, scanned PDF). The run output says why. Paste the text into a `.md` file instead. |
 | Bookmarklet says "Save server not running" | Run `python3 brain_server.py`, or check `~/SecondBrain/outputs/server.log`. |
@@ -318,56 +172,55 @@ Full schema and rationale: **[`docs/KNOWLEDGE_MODEL.md`](docs/KNOWLEDGE_MODEL.md
 | PDF text is garbled or empty | `brew install poppler`. Scanned PDFs need OCR first. |
 | Scheduled job isn't running | Check the logs in `~/SecondBrain/outputs/` and run `launchctl list \| grep secondbrain`. |
 
----
+## Project structure
 
-## 💰 Cost
-
-**Local mode:** $0 with a free OpenRouter model, or cents per month on DeepSeek.
-
-**Always-on mode:** **~$8 – $15 / month** for a single-person setup:
-
-- **VPS** (small KVM, 2 vCPU / 8 GB): $5 – $8/mo
-- **LLM** (DeepSeek Flash, auto-cached): <$1 – $5/mo · the variable
-- **Optional:** residential proxy (~$5 one-time, never-expires), X API (~$1 – $3/mo if you query often)
-
-The LLM is the only knob. Swapping DeepSeek for Claude or GPT-4 multiplies that line 5–10×.
-
----
-
-## 🔒 Security model (summary)
-
-- **Code in git, secrets on the server.** API keys, bot tokens, proxy creds live in `~/.hermes/profiles/<profile>/.env` (chmod 600). Never committed.
-- **`.gitignore`** blocks `.env`, `*.env`, the vault itself.
-- **Pre-commit hook** scans diffs for API-key patterns. Enable: `git config core.hooksPath .githooks`.
-- **Gateway lockdown** — `gateway.allow_all_users: false` + Discord ID allowlist. Only authorized users can drive the bot.
-
-Full details, rotation steps, and threat model: **[`docs/SECURITY.md`](docs/SECURITY.md)**
-
----
-
-## 🤝 Contributing
-
-Issues and PRs welcome. Areas where outside contributions would be especially useful:
-
-- More capture-source adapters (Reddit, LinkedIn, RSS, email)
-- Alternative LLM provider examples (Claude, Gemini, local Ollama)
-- A web-based query UI for users who don't want Discord
-- Better lint rules (richer orphan/drift detection)
-- A Linux (systemd/cron) or Windows equivalent of the local-mode launchd jobs
-
-See [CONTRIBUTING.md](CONTRIBUTING.md). Run the test suite before opening a PR:
-
-```bash
-pip install pytest
-python3 -m pytest tests
+```
+second-brain-ai/
+├── auto_ingest.py          # Local batch ingest, synthesis and index rebuild (OpenRouter / DeepSeek)
+├── brain_server.py         # Local bookmarklet server on 127.0.0.1:7331
+├── social_downloader.py    # Older Mac video downloader + transcriber (Playwright)
+├── setup.sh                # Mac scaffold: vault folders + launchd jobs
+├── requirements.txt        # Base deps (Mac and VPS)
+├── requirements-vps.txt    # VPS extras: faster-whisper, markitdown, trafilatura, fastembed
+├── scripts/                # Mac-side tools: brain_clip.py, daily_digest.py, weekly_review.py, watchers
+├── launchd/                # Example launchd plists for the local setup
+├── claude-commands/        # Claude Code slash commands for working with the vault
+├── deploy/
+│   ├── vps/                # Watcher, ingest, retry, harvest, search, backup scripts + systemd units
+│   │   ├── scripts/
+│   │   ├── skills/         # Scheduled skill prompts (morning brief, weekly synthesis, ...)
+│   │   └── hardened/       # Optional systemd confinement drop-ins
+│   └── mac/                # fswatch -> scp bridge from the Mac to the VPS
+├── social/                 # voicepost_feeder.py: wiki page -> draft posts for review
+├── vault-template/         # Empty vault layout (raw/, wiki/, outputs/)
+├── examples/demo-vault/    # Finished sample wiki to browse or re-ingest (scripts/demo_reset.sh)
+├── tests/                  # pytest suite for auto_ingest.py, brain_server.py and the demo vault
+└── docs/                   # Architecture, knowledge model, security, deployment notes
+    └── demo/               # Sources for the README visuals (MOTION_NOTES.md explains them)
 ```
 
----
+The scripts in `deploy/vps/scripts/` are the current source of truth for the VPS pipeline. Parts of [`docs/`](docs/) describe an earlier version where the Hermes agent with DeepSeek ran ingest through a kanban queue.
 
-**More:** [Architecture](docs/ARCHITECTURE.md) · [Knowledge model](docs/KNOWLEDGE_MODEL.md) · [Security](docs/SECURITY.md) · [Design notes](docs/DESIGN.md) · [Repo layout](docs/REPO_LAYOUT.md) · [Deployment runbook](deploy/vps/README.md) · [Diagram](docs/diagrams/architecture.html)
+## Contributing
 
----
+Issues and PRs welcome. Run the tests before opening a PR:
 
-## 📄 License
+```bash
+.venv/bin/pip install pytest
+.venv/bin/python -m pytest tests
+```
 
-MIT. Fork it, ship your version, send it back if you build something interesting.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Security notes
+
+- Keys live in environment files on each machine and are never committed. `.gitignore` blocks `.env` files and the vault folders.
+- `.githooks/pre-commit` blocks commits that contain strings shaped like API keys. Enable it with `git config core.hooksPath .githooks`.
+- `brain_server.py` accepts POSTs from any browser origin, so any page you visit could drop a URL into `raw/`. Run it only when you need it.
+- More detail in [`docs/SECURITY.md`](docs/SECURITY.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
+
+Built by Nitesh Thapa ([@nitesht2](https://github.com/nitesht2)).

@@ -213,8 +213,8 @@ Create:
    an existing decision, and state in one line why. If your For/Against bullets could
    be pasted into an existing decision unchanged, you are writing a duplicate: cut them
    and write only what this book supports. Phrase it as a QUESTION this book forces for
-   Nitesh specifically, with defensible positions on each side. He does data engineering
-   at Living Spaces, runs NiteshTechAI on X, and trades a paper-trading options bot on
+   Nitesh specifically, with defensible positions on each side. He does data engineering,
+   runs NiteshTechAI on X, and trades a paper-trading options bot on
    the Big 3 strategy. Do not answer it. He answers it.
 
 Frontmatter is not optional and is not to be inferred from neighbouring pages.
