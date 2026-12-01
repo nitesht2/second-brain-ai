@@ -52,7 +52,7 @@ A good item here:
 - names a real tension or tradeoff visible in the material, not a topic
 - is phrased as a question with at least two defensible answers
 - cites the specific pages it came from by title
-- connects to what he actually does: data engineering at Living Spaces, NiteshTechAI on X, the Sleep Focus Meditation and Finance Major channels, his trading bot, or the Second Brain itself
+- connects to what he actually does: data engineering and AI automation, NiteshTechAI on X, the Sleep Focus Meditation and Finance Major channels, his trading bot, or the Second Brain itself
 - is worth deciding, meaning the answer changes what he builds or ships next
 
 Skip anything that is merely interesting. If the week only supports one or two real decisions, give one or two. Padding to three is worse than giving one.

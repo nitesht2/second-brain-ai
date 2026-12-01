@@ -214,7 +214,7 @@ Create:
    be pasted into an existing decision unchanged, you are writing a duplicate: cut them
    and write only what this book supports. Phrase it as a QUESTION this book forces for
    Nitesh specifically, with defensible positions on each side. He does data engineering
-   at Living Spaces, runs NiteshTechAI on X, and trades a paper-trading options bot on
+   runs NiteshTechAI on X, and trades a paper-trading options bot on
    the Big 3 strategy. Do not answer it. He answers it.
 
 Frontmatter is not optional and is not to be inferred from neighbouring pages.
