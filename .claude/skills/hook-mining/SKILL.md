@@ -37,7 +37,7 @@ Column names are never predictable, so don't hand-parse.
 ## 2. Mine it
 
 ```bash
-python skills/hook-mining/mine_hooks.py hooks.csv [--top 40]
+python .claude/skills/hook-mining/mine_hooks.py hooks.csv [--top 40]
 ```
 
 Auto-detects the hook column and the performance column, ranks, buckets by pattern, and flags the
