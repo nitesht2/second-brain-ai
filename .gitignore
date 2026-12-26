@@ -41,6 +41,8 @@ graphify-out/
 
 # Local agent/tooling dirs (not project code)
 .agents/
-.claude/
+.claude/*
+# ...except project skills, which are shared through git
+!.claude/skills/
 skills-lock.json
 .playwright-mcp/
